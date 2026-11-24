@@ -191,6 +191,9 @@ class SourceParameters:
     IMBH_factor: float = 0.0
     """allows to test the contribution of high mass ratio binary on profiles"""
 
+    BH_model: str = "analytical"
+    """switches the used BH model for BEoRN"""
+
 
 @dataclass(slots = True)
 class SolverParameters:

@@ -71,8 +71,8 @@ parameters = beorn.structs.Parameters()
 parameters.simulation.cores = 4 
 
 parameters.solver.halo_mass_bin_min = 1e8
-parameters.solver.halo_mass_bin_max = 1e15
-parameters.solver.halo_mass_nbin = 201
+parameters.solver.halo_mass_bin_max = 1e13
+parameters.solver.halo_mass_nbin = 2
 parameters.solver.halo_mass_accretion_alpha = np.array([0.785, 0.795])
 parameters.simulation.Lbox = 100
 parameters.simulation.Ncell = 128
@@ -110,11 +110,11 @@ parameters.source.Mt = 1e8
 parameters.source.n_lyman_alpha_photons = 9690
 
 # Minimum star forming halo
-parameters.source.halo_mass_min = 1e4
+parameters.source.halo_mass_min = 1e5
 
 #Black holes
 default_p = 1.0
-default_xi = 0.3
+default_xi = 0.1
 default_f0 = 0.1 
 default_Mseed = 100
 
@@ -169,7 +169,7 @@ def compute_no_BH_z_quantities(parameters,redshifts):
     return No_BH_z_quantities
 
 
-def main(BH_parameters):
+def main(BH_parameters,parameters):
 
 
 
@@ -513,7 +513,7 @@ def plot_MBH_Mstar(params,z):
     #print(np.log10(M_BH[:,i_target].squeeze()), y_z9_on_x6,np.log10(M_star[:,0,i2_target].squeeze()))
     
 BH_params = {
-    "f0": [1.0],
+    "f0": [0.5],
     "M_seed": [],
     "p": [],
     "xi": []
@@ -660,15 +660,17 @@ def mcmc(parameters):
 
 if __name__ == "__main__":
 
-    #
-    #BH_multi_Z = main(BH_params)
-
+    parameters.source.BH_model = "analytical"
+    parameters.source.HMXB_factor= 0.0
+    start = time()
+    BH_multi_Z = main(BH_params,parameters)
+    print(time()-start)
     #Light cones
     #plot_light_cone(BH_multi_Z,3,"f0")
 
     #Power spectrum plots
-    #plot_dTb_Powerspectrum_parameter(BH_multi_Z,BH_params,"f0")
-
+    plot_dTb_Powerspectrum_parameter(BH_multi_Z,BH_params,"f0")
+    exit()
     #Scatter plots
     """parameters.source.p_merge = 0.5
     #parameters.source.f0 = 0.5
@@ -730,7 +732,7 @@ if __name__ == "__main__":
     plot_BHMF_z([6.0,9.0,12.0,15.0,18.0],parameters_from([1.0,100,0.5,0.3],parameters))
     plt.show()
     Mh0 = np.logspace(8,15,50)
-
+    
     halo_mass, halo_mass_derivative = mass_accretion(parameters,loader.redshifts,Mh0,np.array([0.79]))
     M_BH,M_BH_dot,Mh = black_hole_mass_iterative(loader.redshifts,Mh0,parameters)
     print(halo_mass_derivative)

@@ -23,7 +23,7 @@ from .. import constants
 # TODO: replace these unit conversions by astropy units
 from ..constants import m_p_in_Msun, km_per_Mpc, h_eV_sec, cm_per_Mpc, E_HI, E_HeI, kb_eV_per_K, rhoc0
 from ..astro import f_Xh, f_star_Halo, eps_xray
-from .blackholes import eps_xray_BH,black_hole_mass_iterative
+from .blackholes import eps_xray_BH,black_hole_mass_iterative,compute_merger_tree_and_BH,get_main
 from .helpers import Ngdot_ion, rho_alpha_profile, cum_optical_depth
 from .massaccretion import mass_accretion
 from copy import deepcopy
@@ -432,17 +432,29 @@ class RadiationProfileSolver:
         #print(self.halo_mass_evolution.shape)
         #get final descendant mass
         Mh_0 = self.halo_mass_evolution[:,0,-1]
-        if (self.halo_mass_evolution.shape != (1,1,len(self.z_bins))):
-            Mh_0s = Mh_0
-            
-        else:
-            #if only one halo create smaller halos to simulate mergers
-            
-            Mh_0s = np.logspace(np.log10(self.parameters.source.descendant_halo_mass_min),np.log10(Mh_0[0]),self.parameters.source.N_descendant_halo_mass_bins)
-        #print("Mh-0s",Mh_0s)
-        #TODO Give Mh evolution directly
-        M_BH,M_BH_dot,Mh = black_hole_mass_iterative(self.z_bins,Mh_0s,self.parameters)
-        M_BH_dot = np.array([[M_BH_dot[0]]])
+        
+        if self.parameters.source.BH_model == "analytical":
+            if (self.halo_mass_evolution.shape != (1,1,len(self.z_bins))):
+                Mh_0s = Mh_0
+                
+            else:
+                #if only one halo create smaller halos to simulate mergers
+                
+                Mh_0s = np.logspace(np.log10(self.parameters.source.descendant_halo_mass_min),np.log10(Mh_0[0]),self.parameters.source.N_descendant_halo_mass_bins)
+            #print("Mh-0s",Mh_0s)
+            #TODO Give Mh evolution directly
+            M_BH,M_BH_dot,Mh = black_hole_mass_iterative(self.z_bins,Mh_0s,self.parameters)
+            M_BH_dot = np.array([[M_BH_dot[0]]])
+        elif self.parameters.source.BH_model == "mergertree_analytical":
+            print("currently at ", Mh_0)
+            M_BH_dot = []
+            for i in range(len(Mh_0)):
+                _,M_BH,_= compute_merger_tree_and_BH(Mh_0[i],max(self.z_bins),min(self.z_bins),self.parameters.source.f0,self.parameters)
+                M_BH,M_BH_dot_ = get_main(M_BH,self.parameters)
+                M_BH_dot.append(M_BH_dot_)
+            M_BH_dot = np.array([[M_BH_dot]])
+
+        
         """#print(M_star_dot.shape,M_BH_dot.shape)
         print("Mh:",Mh)
         plt.plot(self.z_bins,M_BH_dot[0][0])
