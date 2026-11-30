@@ -260,11 +260,11 @@ def get_main(hist,parameters):
     z = hist[0]
     
     dMh_dt = np.zeros((len(z)))
-    dMh_dt[:-1] = (Mh[1:]-Mh[:-1])/(z[:-1]-z[1:])* dzdt((z[1:]+z[:-1])/2,parameters) 
+    dMh_dt[:-1] = (Mh[1:]-Mh[:-1])/(z[:-1]-z[1:])#* dzdt((z[1:]+z[:-1])/2,parameters) 
+    dMh_dt[-1] = dMh_dt[-2] 
     
     
-    
-    return Mh,moving_average(dMh_dt,10)
+    return Mh,moving_average(moving_average(dMh_dt,20),20)
 
 def get_main_BH(BH_hist,parameters):
     MBH = BH_hist[1]
@@ -385,7 +385,35 @@ plot_trees(trees, Mh_0, zn)"""
 
 zn = np.linspace(25,5,41)
 target_halo_mass = 1e11
+N = 5
+Mh0s = np.logspace(10,14,N)
+start = time()
+fig,ax = plt.subplots(1,2)
+colors = ["green","blue","red","black","purple"]
+for i in range(N):
+    print(time()-start)
+    Mtree_sim = merger_trees.MergerTree(Mh0s[i],5,25,Mh0s[i]*1e-5)
+    Mtree_sim.run(verbose=False)
+    z_tree = np.array(Mtree_sim.main_branch_history['redshift'].tolist())
+    #t_tree = cosmic_time(z_tree,parameters)
+    Mh_tree = np.array(Mtree_sim.main_branch_history['mass_msun'].tolist()) 
+    Mh,Mhdot = get_main([z_tree,Mh_tree],parameters)
+    al_z = Mhdot/Mh
+    dx = np.gradient(z_tree)
+    al_mean = np.average(al_z,weights=dx)
+    ax[0].plot(z_tree,al_z,color=colors[i])
+    ax[0].axhline(al_mean,color=colors[i],ls="--")
+    ax[1].plot(z_tree,Mh,color=colors[i])
+    Mh_beorn,_ = mass_accretion(parameters,z_tree,np.array([Mh0s[i]]),np.array([al_mean]))
+    
+    ax[1].plot(z_tree,Mh_beorn[0,0,:],ls="--",color=colors[i])
 
+
+ax[0].set_yscale("log")
+ax[1].set_yscale("log")
+plt.show()
+
+    
 
 
 """start_time = time()
@@ -524,9 +552,9 @@ def on_grid(z, y):
 redshift= 10
 target_halo_mass = 1e11
 
-f0_list = [100.0, 300.0, 500.0, 1000.0]
+f0_list = [0.0,0.1,0.3,0.5]
 f0, p_merge, xi = 0.1,0.5, 0.01
-n_runs  = 20
+n_runs  = 5
 n_f0    = len(f0_list)
 
 def compute(target_halo_mass,seed_):
@@ -539,7 +567,8 @@ def compute(target_halo_mass,seed_):
         start = time()
         halo_hist, BH_hist, _ = compute_merger_tree_and_BH(target_halo_mass, 25, 5, f0, p, xi,Mseed, 0)
         print(f"seed={seed_}, Mseed={Mseed}: compute tree: {(time()-start)/60:.2f} min")
-        
+        parameters.source.f0 = f0
+
         z = halo_hist[0]
         MBH, MBHdot = get_main_BH(BH_hist, parameters)
         Mh, Mh_dot  = get_main(halo_hist, parameters)
@@ -547,8 +576,8 @@ def compute(target_halo_mass,seed_):
         return [on_grid(z, x) for x in (MBH, MBHdot, Mh, Mh_dot)]
 
     out = []
-    for Mseed in f0_list:
-        out.extend(BH_evol(f0, p_merge, xi,Mseed))
+    for f0 in f0_list:
+        out.extend(BH_evol(f0, p_merge, xi,100))
 
     beorn_halo, beorn_halo_dot = mass_accretion(parameters, z, np.array([target_halo_mass]), np.array([0.5]))
     beorn = [on_grid(z, beorn_halo[0, 0, :]), on_grid(z, beorn_halo_dot[0, 0, :])]
