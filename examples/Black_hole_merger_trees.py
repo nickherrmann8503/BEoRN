@@ -4,6 +4,10 @@ from scipy.interpolate import splrep, splev
 from time import time
 from scipy.integrate import quad,cumulative_trapezoid,trapezoid
 
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 import toolscosmo
 from toolscosmo import _merger_trees,merger_trees
 
@@ -154,21 +158,34 @@ def black_hole_evolution(tree,f0):
     return Mbh_tree
 
 def compute_merger_tree(descendant_halo_mass,z_max,z0):
-    print(z0)
-    Mtree_sim = merger_trees.MergerTree(descendant_halo_mass,z0,z_max,np.max([descendant_halo_mass*1e-5,5000.0]))
+    #calculate main branch
+    Mtree_sim = merger_trees.MergerTree(descendant_halo_mass,z0,z_max,np.max([descendant_halo_mass*1e-3,1e7]))
     Mtree_sim.run(verbose=False)
-    z_tree = Mtree_sim.main_branch_history['redshift']
-    Mh_tree = Mtree_sim.main_branch_history['mass_msun']
-    z_sub = Mtree_sim.subhalo_history['redshift']
-    #print("z_sub",z_sub)
-    M_sub = Mtree_sim.subhalo_history['mass_msun']
+
+    z_tree = np.array(Mtree_sim.main_branch_history['redshift'].tolist())
+    t_tree = cosmic_time(z_tree,parameters)
+    Mh_tree = np.array(Mtree_sim.main_branch_history['mass_msun'].tolist()) 
+    z_sub = np.array(Mtree_sim.subhalo_history['redshift'].tolist())
+    M_sub = np.array(Mtree_sim.subhalo_history['mass_msun'].tolist())
     whole_history = [z_tree, Mh_tree]
-    for i in range(len(z_sub)):
-        if M_sub[i] > 1e5:
-            subhist = compute_merger_tree(M_sub[i],z_max,z_sub[i])
-            whole_history.append(subhist)
-        else:
-            whole_history.append([z_sub[i], M_sub[i], None])
+
+    #get the mergers indexes 
+    nearest_long = np.abs(z_sub[:, None] - z_tree[None, :]).argmin(axis=1)
+
+    #go through the history of the halo from high redshift to low redshift
+    for i in range(len(z_tree)-1,-1,-1):
+
+        #for a massive enough subhalo compute the history
+        short_idx = np.where(nearest_long == i)[0]
+
+        for j in short_idx:
+            if M_sub[j] > 1e6:
+                subhist = compute_merger_tree(M_sub[j],z_max,z_sub[j])
+                whole_history.append(subhist[0])
+            else:
+                #no BH because lower mass than 10^5
+                whole_history.append([z_sub[j], M_sub[j], None])
+    
     return whole_history
 
 def compute_merger_tree_and_BH(descendant_halo_mass,z_max,z0,f0,p,xi,Mseed,delay):
@@ -382,8 +399,8 @@ plt.show()
 
 plot_trees(trees, Mh_0, zn)"""
 
-
-zn = np.linspace(25,5,41)
+#LAST PLOTTED
+"""zn = np.linspace(25,5,41)
 target_halo_mass = 1e11
 N = 5
 Mh0s = np.logspace(10,14,N)
@@ -411,7 +428,7 @@ for i in range(N):
 
 ax[0].set_yscale("log")
 ax[1].set_yscale("log")
-plt.show()
+plt.show()"""
 
     
 
@@ -539,7 +556,8 @@ print((time()-start)/60)
 plt.suptitle(f"Comparison for same seeding with p={parameters.source.p_merge},xi={parameters.source.xi}")
 plt.show()
 """
-def integrate(nu,y):
+#LAST PLOTTED
+"""def integrate(nu,y):
 
     return trapezoid(y,nu,axis = 0)
 
@@ -646,7 +664,7 @@ ax[0].legend(fontsize=8)
 
 plt.suptitle(f"Mh={target_halo_mass:.2e}, p={p_merge:.2f}, f0={f0:.2f}, xi={xi:.2f}")
 plt.tight_layout()
-plt.show()
+plt.show()"""
 """for n in [0,30,80,-1]:
     plt.plot(BH_hist[0],L_tot_BH[n],label=f"E={nu_[n,0]*h_eV_sec:.2f}keV")
     plt.plot(BH_hist[0],L_tot_beorn[n],label=f"Beorn:E={nu_[n,0]*h_eV_sec:.2f}keV",ls="--")

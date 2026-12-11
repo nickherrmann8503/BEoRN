@@ -316,7 +316,7 @@ def walk_loader_main(id,ids,mass,main,snap,redshifts):
 ntrees = 300000
 randomids = [randint(0,len(tree_snapnum)-1) for i in range(ntrees)]
 path = r"C:\Users\nick\OneDrive\Dokumente\Datasets\Thesan-Dark2\postprocessing\trees\LHaloTree"
-path_main = path + rf"\trees_sf1_{167}.{0}.hdf5"
+path_main = path + rf"\trees_sf1_{167}.{4}.hdf5"
 with h5py.File(path_main, "r") as f:
     redshifts = np.array((f["Header"]["Redshifts"][()]).tolist())
 print(redshifts)
@@ -336,9 +336,9 @@ plt.show()
 fig,ax = plt.subplots(2,1,figsize=(15,7))
 colors= ["blue","green","purple","black","yellow"]
 start = time()
-for f0 in [0.0]:
+for f0 in [0.1]:
     parameters.source.f0 = f0
-    halo_history,BH_history = get_history(167,7,0,parameters)
+    halo_history,BH_history = get_history(167,4,0,parameters)
     z_main,M_main = walk_main(halo_history)
     print(M_main)
     z_BH, M_BH = walk_main(BH_history)
